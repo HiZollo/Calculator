@@ -2,15 +2,15 @@ import { Calculator, Evaluator } from "./calculator";
 import { CalcError, ErrorCodes } from "./errors";
 import { Expression, TokenType } from "./types";
 
-/** Relative tolerance, since the precision of `**` and Math functions varies between engines */
 const TOLERANCE = 1e-12;
+const TIME_LIMIT = 1000;
 
 const calculator = new Calculator(false);
 const optimizedCalculator = new Calculator(true);
 let failures = 0;
 
 numericalTest({
-  "unary operator": [
+  "單元運算子": [
     { input: "+25", output: 25 },
     { input: "-25", output: -25 },
     { input: "~25", output: -26 },
@@ -44,7 +44,7 @@ numericalTest({
     { input: "++~---~+√~54389450.304182194", output: -2 },
   ], 
 
-  "binary operator": [
+  "二元運算子": [
     { input: "9 ** 9", output: 387420489 }, 
     { input: "3 ** -6", output: 0.0013717421124828533 },
     { input: "-5 ** 3", output: -125 },
@@ -95,7 +95,7 @@ numericalTest({
     { input: "-943118479 | -1261780160", output: -137631887 },
   ], 
 
-  "arithmetic chain": [
+  "連續二元運算": [
     { input: "7 ** 8 ** -3", output: 1.0038078372203525 }, 
     { input: "201992001 * 342889126 * -1095830451", output: -7.589816019767396e+25 },
     { input: "1259514562 / -929219207 / 1213082262", output: -1.1173642254660855e-9 },
@@ -110,7 +110,7 @@ numericalTest({
     { input: "-119171148 | -12860114 | 1069490544", output: -2050 },
   ], 
 
-  "constants": [
+  "常數": [
     { input: "e", output: 2.718281828459045 }, 
     { input: "inf", output: Infinity },
     { input: "infinity", output: Infinity },
@@ -125,7 +125,7 @@ numericalTest({
     { input: "sqrt2", output: 1.4142135623730951 },
   ], 
 
-  "precedence": [
+  "運算順序": [
     { input: "-724 ** 68 * -642", output: -1.8610478067851723e+197 }, 
     { input: "-427 ** -63 / 64", output: -2.998222779332518e-168 },
     { input: "2171 ** -70 % -806", output: 2.715265854250529e-234 },
@@ -260,7 +260,7 @@ numericalTest({
     { input: "-539590392 | -777792245 ^ -2024511470", output: -537412327 },
   ], 
 
-  "mixed": [
+  "混合": [
     { input: "1594424599.642812 ^ +348157010.524013 + (1664857196.9274063) << 1589468990.8890934 | 1998737856.9429529 + ((84310995.61252882)) / (1329729364.7652783) + ((2093176082.9704554) | -+1019431993.66045 * 57706859.901662655) - 845334134.6746566 >>> 2130014915.688238 % 654975990.6973739 % 770161449.4360429 - (805046410.8403395 >> 477361409.1348475) ^ 736161793.1199837", output: -1075249889 },
     { input: "~(1248825874.1286247) >>> 592020910.6796811 >> -+(1739952934.1765661 << 1911486729.6021378 - 1706553359.8076835 >>> ~(209685448.83009723)) % 610277924.6905434 | 1100507835.3767545 % -55882167.84634475 & 1193818100.6209326 ^ 1953283403.834648 >> 773014922.1820862 | +1022623038.7098006 + 693461009.9449959", output: 1717403647 },
     { input: "1764943129.6089895 & 471742716.4308418 + +926547001.1325912 / 239388943.6344875 >>> (1002861752.1441339) >> 582092970.5898765 % 1861799410.8104503 ^ 1074157327.4445572 ^ (782360570.0896139) / 1216790517.8250136 + 83182212.50257367 ^ 397992547.38631076 >> 1412100282.7331643 - (1059275502.6101485) ** 1607302585.5626915 - (1206543118.9926105)", output: 1397487593 },
@@ -364,7 +364,7 @@ numericalTest({
     { input: "263427886.16935262 - -2068656231.6895933 << 1144407613.1818998 & 75535086.12747015 - 1815207207.919792 ^ 1552961067.8713248 << 1329315352.7981489 >> 1907649127.878939 ^ -1792298728.1361835 * 366848659.07638854", output: -99403648 },
   ], 
 
-  "factorial": [
+  "階乘": [
     { input: "fact(0)", output: 1 }, 
     { input: "fact(1)", output: 1 }, 
     { input: "fact(5)", output: 120 }, 
@@ -373,7 +373,7 @@ numericalTest({
     { input: "fact(1.5)", output: NaN }, 
   ], 
 
-  "gcd and lcm": [
+  "最大公因數與最小公倍數": [
     { input: "gcd()", output: NaN }, 
     { input: "gcd(-4)", output: 4 }, 
     { input: "gcd(4.5)", output: 4 }, 
@@ -391,7 +391,7 @@ numericalTest({
     { input: "lcm(nan, 2)", output: NaN }, 
   ], 
 
-  "stdev": [
+  "標準差": [
     { input: "stdev()", output: NaN }, 
     { input: "stdev(5)", output: 0 }, 
     { input: "round(stdev(0.1, 0.1, 0.1) * 1000000)", output: 0 }, 
@@ -399,14 +399,30 @@ numericalTest({
     { input: "round(stdev(100000000.1, 100000000.2) * 1000)", output: 50 }, 
   ], 
 
-  "irandom": [
+  "隨機整數": [
+    { input: "irandom()", output: NaN }, 
+    { input: "irandom(0)", output: 0 }, 
     { input: "irandom(0.2, 0.8)", output: NaN }, 
     { input: "irandom(3, 3)", output: 3 }, 
     { input: "irandom(3.5, 2.5)", output: 3 }, 
   ], 
 
-  "whitespace": [
+  "空白字元": [
     { input: "1\t+\u30002\r\n", output: 3 }, 
+  ], 
+
+  "不同進位制": [
+    { input: "0x1F", output: 31 }, 
+    { input: "0o17", output: 15 }, 
+    { input: "0b101", output: 5 }, 
+    { input: "007", output: 7 }, 
+    { input: "5. + .5", output: 5.5 }, 
+  ], 
+
+  "最小公倍數溢位": [
+    { input: "lcm(10 ** 300, 10 ** 300 + 10 ** 290)", output: Infinity }, 
+    { input: "lcm(10 ** 300, 10 ** 300 + 10 ** 290, 0)", output: 0 }, 
+    { input: "lcm(10 ** 300, 10 ** 300)", output: 1e300 }, 
   ]
 });
 
@@ -421,17 +437,38 @@ errorTest("evaluator stack overflow", ErrorCodes.StackOverflow, () => {
   new Evaluator().evaluate(exp);
 });
 
+errorTest("missing digits after notation", ErrorCodes.InvalidNumber, () => calculator.calculate("0x"));
+errorTest("invalid binary digit", ErrorCodes.PositionNotationError, () => calculator.calculate("0b12"));
+errorTest("invalid octal digit", ErrorCodes.PositionNotationError, () => calculator.calculate("0o8"));
+errorTest("invalid hexadecimal digit", ErrorCodes.PositionNotationError, () => calculator.calculate("0xfg"));
+errorTest("repeated decimal point", ErrorCodes.ExtraTrailingTokens, () => calculator.calculate("1.2.3"));
+
+randomTest("irandom with one argument", "irandom(5)", [0, 1, 2, 3, 4, 5]);
+randomTest("irandom with two arguments", "irandom(-1, 2)", [-1, 0, 1, 2]);
+randomTest("irandom with reversed arguments", "irandom(2, -1)", [-1, 0, 1, 2]);
+randomTest("irandom with large numbers", "irandom(2 ** 52, 2 ** 52 + 1)", [2 ** 52, 2 ** 52 + 1]);
+
+// These took several seconds when the running time was not linear
+performanceTest("long decimal", "1".repeat(200000), Infinity);
+performanceTest("long fraction", "0." + "0".repeat(200000), 0);
+performanceTest("long hexadecimal", "0x" + "f".repeat(80000), Infinity);
+performanceTest(
+  "lcm of many large numbers", 
+  `lcm(${Array.from({ length: 1200 }, (_, i) => `10 ** 300 + ${i} * 10 ** 290`).join(",")})`, 
+  Infinity
+);
+
 // Throwing makes the process exit with a non-zero code
 if (failures > 0) {
   throw new Error(`${failures} test(s) failed.`);
 }
-console.log("========= [TEST SUCCESS] =========");
+console.log("========= [測試通過] =========");
 
 function numericalTest(entries: { [key: string]: TestEntry[] }) {
-  console.log("========= [TEST START] =========");
+  console.log("========= [測試開始] =========");
 
   for (const unit in entries) {
-    console.log(`========= [${unit.toUpperCase()} STARTED] =========`);
+    console.log(`========= [${unit.toUpperCase()}測試開始] =========`);
 
     const results = numericalUnitTest(entries[unit]);
     for (const result of results) {
@@ -441,7 +478,7 @@ function numericalTest(entries: { [key: string]: TestEntry[] }) {
     }
     failures += results.length;
 
-    console.log(`========= [${unit.toUpperCase()} ${results.length ? 'FAILED' : 'PASSED'}] =========`);
+    console.log(`========= [${unit.toUpperCase()}${results.length ? '測試失敗' : '測試通過'}] =========`);
   }
 }
 
@@ -475,6 +512,36 @@ function errorTest(name: string, code: ErrorCodes, run: () => void) {
     failures++;
     console.log(`預期結果：${code}`);
     console.log(`實際結果：${received}`);
+  }
+  console.log(`========= [${name.toUpperCase()} ${passed ? '通過' : '失敗'}] =========`);
+}
+
+/** Check that repeated runs give every expected value and nothing else */
+function randomTest(name: string, input: string, expected: number[]) {
+  const received = new Set<number>();
+  for (let i = 0; i < 1000; i++) {
+    received.add(calculator.calculate(input));
+  }
+
+  const passed = received.size === expected.length && expected.every(n => received.has(n));
+  if (!passed) {
+    failures++;
+    console.log(`預期結果：${expected.join(', ')}`);
+    console.log(`實際結果：${[...received].join(', ')}`);
+  }
+  console.log(`========= [${name.toUpperCase()} ${passed ? '通過' : '失敗'}] =========`);
+}
+
+function performanceTest(name: string, input: string, expected: number) {
+  const start = Date.now();
+  const received = calculator.calculate(input);
+  const elapsed = Date.now() - start;
+
+  const passed = isClose(received, expected) && elapsed < TIME_LIMIT;
+  if (!passed) {
+    failures++;
+    console.log(`預期結果：${expected} within ${TIME_LIMIT}ms`);
+    console.log(`實際結果：${received} in ${elapsed}ms`);
   }
   console.log(`========= [${name.toUpperCase()} ${passed ? '通過' : '失敗'}] =========`);
 }
