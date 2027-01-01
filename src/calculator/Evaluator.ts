@@ -1,3 +1,4 @@
+import { CalcError, ErrorCodes } from "../errors";
 import { BinaryExpression, ConstantExpression, Expression, FunctionExpression, UnaryExpression } from "../types";
 import { Util } from "../utils";
 import { constants } from "../utils/constants";
@@ -13,7 +14,14 @@ export class Evaluator {
 
   public evaluate(exp: Expression) {
     this.exp = exp;
-    return this.eval(this.exp);
+    try {
+      return this.eval(this.exp);
+    } catch (e) {
+      if (Util.isStackOverflow(e)) {
+        throw new CalcError(exp.p, ErrorCodes.StackOverflow);
+      }
+      throw e;
+    }
   }
 
   

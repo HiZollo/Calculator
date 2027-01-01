@@ -32,9 +32,8 @@ export class Parser {
     try {
       result = this.parseExpression();
     } catch (e) {
-      const error = e as RangeError;
-      if (error.name === "RangeError" && error.message === "Maximum call stack size exceeded") {
-        throw new CalcError(this.conveyor.position, ErrorCodes.StackOverflow);
+      if (Util.isStackOverflow(e)) {
+        throw new CalcError(this.conveyor.peek().value?.position ?? -1, ErrorCodes.StackOverflow);
       }
       throw e;
     }

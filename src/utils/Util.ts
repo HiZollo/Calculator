@@ -6,6 +6,11 @@ const ConstantKeywordKeys: Set<string> = new Set(constantKeyword);
 const FunctionKeywordKeys: Set<string> = new Set(functionKeyword);
 
 export class Util {
+  static isStackOverflow(error: unknown): boolean {
+    return error instanceof RangeError && error.message === "Maximum call stack size exceeded";
+  }
+
+
   static isComma(opr: Token): opr is Comma {
     return opr.type === TokenType.Comma;
   }
