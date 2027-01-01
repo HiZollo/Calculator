@@ -118,7 +118,15 @@ export const functions: { [key in FunctionKeywordKey]: (...args: number[]) => nu
     if (!args.every(Number.isFinite)) return NaN;
 
     const numbers = args.map(n => BigInt(Math.trunc(Math.abs(n))));
-    return Number(numbers.reduce(_lcm));
+    if (numbers.includes(0n)) return 0;
+
+    let result = 1n;
+    for (const n of numbers) {
+      result = _lcm(result, n);
+      // result 嚴格遞增，如果爆炸就提前中斷
+      if (Number(result) === Infinity) return Infinity;
+    }
+    return Number(result);
   }, 
   prod(...args: number[]): number {
     return args.reduce((a, c) => a * c, 1);
@@ -162,6 +170,5 @@ function _gcd(m: bigint, n: bigint): bigint {
 }
 
 function _lcm(m: bigint, n: bigint): bigint {
-  if (m === 0n || n === 0n) return 0n;
   return m * n / _gcd(m, n);
 }
