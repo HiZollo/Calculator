@@ -176,7 +176,7 @@ export class Lexer {
 
 
   private static isSpace(char: string): boolean {
-    return /[ \n\r]/.test(char);
+    return /\s/.test(char);
   }
 
   private static isComma(char: string): boolean {
