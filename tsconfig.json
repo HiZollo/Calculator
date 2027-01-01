@@ -9,7 +9,6 @@
     "outDir": "./dist",
     "removeComments": true,
     "noEmitOnError": true,
-    "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
     "strict": true,
     "noUnusedLocals": true,
