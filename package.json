@@ -7,18 +7,24 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "import": "./dist/index.mjs",
-      "require": "./dist/index.js"
+      "import": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
     }
   },
   "files": [
     "dist"
   ],
   "scripts": {
-    "test": "tsup src/test.ts && node dist/test.js",
-    "dev": "tsup src/index.ts --watch",
-    "build": "rm dist & tsup src/index.ts",
-    "clear": "rm dist"
+    "test": "tsdown src/test.ts && node dist/test.js",
+    "dev": "tsdown src/index.ts --watch",
+    "build": "rm -rf dist && tsdown src/index.ts",
+    "clear": "rm -rf dist"
   },
   "repository": {
     "type": "git",
@@ -35,7 +41,7 @@
   },
   "homepage": "https://github.com/HiZollo/Calculator#readme",
   "devDependencies": {
-    "tsup": "^6.1.3",
-    "typescript": "^4.7.4"
+    "tsdown": "^0.23.13",
+    "typescript": "^5.9.3"
   }
 }
