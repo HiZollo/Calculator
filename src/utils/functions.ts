@@ -83,26 +83,23 @@ export const functions: { [key in FunctionKeywordKey]: (...args: number[]) => nu
     return functions.sum(...args) / args.length;
   }, 
   stdev(...args: number[]): number {
-    return functions.sqrt(functions.sqsum(...args) / args.length - functions.avg(...args) ** 2);
+    const mean = functions.avg(...args);
+    return Math.sqrt(functions.avg(...args.map(n => (n - mean) ** 2)));
   }, 
 
   // misc
   fact(n: number): number {
-    if (!Number.isInteger(n) || n <= 0) return NaN;
+    if (!Number.isInteger(n) || n < 0) return NaN;
     if (n >= 171) return Infinity;
-    if (n === 1) return 1;
+    if (n === 0 || n === 1) return 1;
     return n * functions.fact(n - 1);
   }, 
   gcd(...args: number[]): number {
     if (args.length === 0) return NaN;
-    if (args.length === 1) return args[0];
+    if (!args.every(Number.isFinite)) return NaN;
 
     const numbers = args.map(n => BigInt(Math.trunc(Math.abs(n))));
-    let result = _gcd(numbers[0], numbers[1]);
-    for (let i = 2; i < numbers.length; i++) {
-      result = _gcd(result, numbers[i]);
-    }
-    return Number(result);
+    return Number(numbers.reduce(_gcd));
   }, 
   irandom(a: number, b: number): number {
     if (a > b) {
@@ -110,18 +107,18 @@ export const functions: { [key in FunctionKeywordKey]: (...args: number[]) => nu
     }
     a = Math.ceil(a);
     b = Math.floor(b);
+
+    // 兩數中間可能沒有整數，如 [0.2, 0.8]
+    if (a > b) return NaN;
+
     return Math.floor(Math.random() * (b - a + 1) + a);
   }, 
   lcm(...args: number[]): number {
     if (args.length === 0) return NaN;
-    if (args.length === 1) return args[0];
+    if (!args.every(Number.isFinite)) return NaN;
 
     const numbers = args.map(n => BigInt(Math.trunc(Math.abs(n))));
-    let result = _lcm(numbers[0], numbers[1]);
-    for (let i = 2; i < numbers.length; i++) {
-      result = _lcm(result, numbers[i]);
-    }
-    return Number(result);
+    return Number(numbers.reduce(_lcm));
   }, 
   prod(...args: number[]): number {
     return args.reduce((a, c) => a * c, 1);
@@ -165,5 +162,6 @@ function _gcd(m: bigint, n: bigint): bigint {
 }
 
 function _lcm(m: bigint, n: bigint): bigint {
+  if (m === 0n || n === 0n) return 0n;
   return m * n / _gcd(m, n);
 }
