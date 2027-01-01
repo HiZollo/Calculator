@@ -5,7 +5,13 @@ import { binaryOperator, constantKeyword, functionKeyword, Token, TokenType, una
 const operators = [...unaryOperator, ...binaryOperator];
 const operatorChars = new Set([unaryOperator.map(o => o.split('')), binaryOperator.map(o => o.split(''))].flat(2));
 const keywordChars = new Set([constantKeyword.map(o => o.split('')), functionKeyword.map(o => o.split(''))].flat(2));
-const numberPatterns = [/^0x[\da-zA-Z]+$/, /^0o[\da-zA-Z]+$/, /^0b[\da-zA-Z]+$/, /^\d+$/, /^\d+\.\d+$/, /^\d+\.$/, /^\.\d+$/];
+
+type Notation = { name: 'binary' | 'octal' | 'hexadecimal', digits: string };
+const notations = new Map<string, Notation>([
+  ['b', { name: 'binary', digits: '01' }], 
+  ['o', { name: 'octal', digits: '01234567' }], 
+  ['x', { name: 'hexadecimal', digits: '0123456789abcdefABCDEF' }], 
+]);
 
 export class Lexer {
   /** 用來儲存原始資料的結構 */
@@ -116,28 +122,26 @@ export class Lexer {
     const position = this.conveyor.position;
 
     let number = '';
-    let validChars = "";
+    let notation: Notation | undefined;
+    let hasDot = false;
     let next = this.conveyor.peek();
 
     while (!next.done) {
-      const temp = number + next.value;
-      if (!numberPatterns.some(p => p.test(temp + '0'))) break;
-
-      validChars ||=
-        number.startsWith('0b') ? "01" :
-        number.startsWith('0o') ? "01234567" :
-        number.startsWith('0x') ? "0123456789abcdefABCDEF" : "";
-
-      if (validChars && !validChars.includes(next.value)) {
-        throw new CalcError(
-          this.conveyor.position, 
-          ErrorCodes.PositionNotationError, 
-          validChars.length === 2 ? 'binary' : validChars.length === 8 ? 'octal' : 'hexadecimal',
-          next.value
-        );
+      const current = next.value;
+      if (notation) {
+        if (!/[\da-zA-Z]/.test(current)) break;
+        if (!notation.digits.includes(current)) {
+          throw new CalcError(this.conveyor.position, ErrorCodes.PositionNotationError, notation.name, current);
+        }
+      } else if (current === '.') {
+        if (hasDot) break;
+        hasDot = true;
+      } else if (!/\d/.test(current)) {
+        notation = number === '0' ? notations.get(current) : undefined;
+        if (!notation) break;
       }
 
-      number = temp;
+      number += current;
       this.conveyor.next();
       next = this.conveyor.peek();
     }
@@ -147,7 +151,8 @@ export class Lexer {
       return false;
     }
     
-    if (!numberPatterns.some(p => p.test(number))) {
+    // 在 0b, 0o, 0x 之後沒有接任何數字
+    if (notation && number.length === 2) {
       throw new CalcError(position, ErrorCodes.InvalidNumber, number);
     }
 
