@@ -24,7 +24,8 @@
     "test": "tsdown src/test.ts && node dist/test.js",
     "dev": "tsdown src/index.ts --watch",
     "build": "rm -rf dist && tsdown src/index.ts",
-    "clear": "rm -rf dist"
+    "clear": "rm -rf dist",
+    "prepublishOnly": "npm run build"
   },
   "repository": {
     "type": "git",
