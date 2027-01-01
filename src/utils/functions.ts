@@ -101,17 +101,16 @@ export const functions: { [key in FunctionKeywordKey]: (...args: number[]) => nu
     const numbers = args.map(n => BigInt(Math.trunc(Math.abs(n))));
     return Number(numbers.reduce(_gcd));
   }, 
-  irandom(a: number, b: number): number {
-    if (a > b) {
-      [a, b] = [b, a];
-    }
+  irandom(a: number, b?: number): number {
+    if (b == null) [a, b] = [0, a];
+    if (a > b) [a, b] = [b, a];
     a = Math.ceil(a);
     b = Math.floor(b);
 
     // 兩數中間可能沒有整數，如 [0.2, 0.8]
     if (a > b) return NaN;
 
-    return Math.floor(Math.random() * (b - a + 1) + a);
+    return Math.floor(Math.random() * (b - a + 1)) + a;
   }, 
   lcm(...args: number[]): number {
     if (args.length === 0) return NaN;
@@ -123,7 +122,7 @@ export const functions: { [key in FunctionKeywordKey]: (...args: number[]) => nu
     let result = 1n;
     for (const n of numbers) {
       result = _lcm(result, n);
-      // result 嚴格遞增，如果爆炸就提前中斷
+      // result 不會減少，如果爆炸就提前中斷
       if (Number(result) === Infinity) return Infinity;
     }
     return Number(result);
