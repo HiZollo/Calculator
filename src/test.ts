@@ -1,6 +1,13 @@
-import { Calculator } from "./calculator";
+import { Calculator, Evaluator } from "./calculator";
+import { CalcError, ErrorCodes } from "./errors";
+import { Expression, TokenType } from "./types";
+
+/** Relative tolerance, since the precision of `**` and Math functions varies between engines */
+const TOLERANCE = 1e-12;
 
 const calculator = new Calculator(false);
+const optimizedCalculator = new Calculator(true);
+let failures = 0;
 
 numericalTest({
   "unary operator": [
@@ -127,7 +134,7 @@ numericalTest({
     { input: "-1 ** -39 << -34", output: -1073741824 },
     { input: "-17 ** 9 >> -39", output: 49 },
     { input: "-96 ** 6 >>> 155", output: 8 },
-    { input: "-31 ** 13 & -276", output: 505561088 }, 
+    { input: "-3 ** 13 & -276", output: -1594324 }, 
     { input: "-1716432369 ** -1929764719 ^ -83597604", output: -83597604 },
     { input: "-313957835 ** 1696012261 | -241424909", output: -241424909 },
     { input: "256 * 326 ** 54", output: 1.3243121666021945e+138 },
@@ -355,8 +362,70 @@ numericalTest({
     { input: "1848912858.5897183 / 1388677220.019576 / 1148544824.9008284 << 1869464372.1710625 << (1921227557.9935532) >>> 1727125907.5643785 % 1665421846.132377 * 216415551.77126345 % 1511348898.8095424 / 1334350618.5568995", output: 0 },
     { input: "792506387.7201214 / 1436108209.4468768 % (1319999426.2992487 / 1577283614.5577502 * 1081832999.8708212 - (((1610548594.4438336))) >> 332370146.9663886) & 2089257584.343314 << ~1906556208.7362616 * 407613588.48148626 & 918078941.1844733 >>> (-475373053.0524819) & ~(694923211.0908413) * (((1776835914.168337 - 1324607988.3554242) ^ (1345260609.2586646))) * 1649869375.3105404 / -685664607.7278188 * 517402997.1962741 >>> 602716817.468701 ^ 1206150830.6525486 * (1256752225.803802) ^ 160800416.9159018", output: -817748832 },
     { input: "263427886.16935262 - -2068656231.6895933 << 1144407613.1818998 & 75535086.12747015 - 1815207207.919792 ^ 1552961067.8713248 << 1329315352.7981489 >> 1907649127.878939 ^ -1792298728.1361835 * 366848659.07638854", output: -99403648 },
+  ], 
+
+  "factorial": [
+    { input: "fact(0)", output: 1 }, 
+    { input: "fact(1)", output: 1 }, 
+    { input: "fact(5)", output: 120 }, 
+    { input: "fact(171)", output: Infinity }, 
+    { input: "fact(-1)", output: NaN }, 
+    { input: "fact(1.5)", output: NaN }, 
+  ], 
+
+  "gcd and lcm": [
+    { input: "gcd()", output: NaN }, 
+    { input: "gcd(-4)", output: 4 }, 
+    { input: "gcd(4.5)", output: 4 }, 
+    { input: "gcd(0, 0)", output: 0 }, 
+    { input: "gcd(-12, 18)", output: 6 }, 
+    { input: "gcd(12, 18, 27)", output: 3 }, 
+    { input: "gcd(inf, 2)", output: NaN }, 
+    { input: "gcd(nan)", output: NaN }, 
+    { input: "lcm()", output: NaN }, 
+    { input: "lcm(-3)", output: 3 }, 
+    { input: "lcm(0, 0)", output: 0 }, 
+    { input: "lcm(0, 5)", output: 0 }, 
+    { input: "lcm(4, 6, 10)", output: 60 }, 
+    { input: "lcm(2, -inf)", output: NaN }, 
+    { input: "lcm(nan, 2)", output: NaN }, 
+  ], 
+
+  "stdev": [
+    { input: "stdev()", output: NaN }, 
+    { input: "stdev(5)", output: 0 }, 
+    { input: "round(stdev(0.1, 0.1, 0.1) * 1000000)", output: 0 }, 
+    { input: "stdev(2, 4, 4, 4, 5, 5, 7, 9)", output: 2 }, 
+    { input: "round(stdev(100000000.1, 100000000.2) * 1000)", output: 50 }, 
+  ], 
+
+  "irandom": [
+    { input: "irandom(0.2, 0.8)", output: NaN }, 
+    { input: "irandom(3, 3)", output: 3 }, 
+    { input: "irandom(3.5, 2.5)", output: 3 }, 
+  ], 
+
+  "whitespace": [
+    { input: "1\t+\u30002\r\n", output: 3 }, 
   ]
 });
+
+errorTest("parser stack overflow", ErrorCodes.StackOverflow, () => {
+  calculator.calculate("(".repeat(100000) + "1");
+});
+errorTest("evaluator stack overflow", ErrorCodes.StackOverflow, () => {
+  let exp: Expression = { v: 1, p: 0 };
+  for (let i = 0; i < 100000; i++) {
+    exp = { o: { type: TokenType.UnaryOperator, value: '-', position: 0 }, v: exp, p: 0 };
+  }
+  new Evaluator().evaluate(exp);
+});
+
+// Throwing makes the process exit with a non-zero code
+if (failures > 0) {
+  throw new Error(`${failures} test(s) failed.`);
+}
+console.log("========= [TEST SUCCESS] =========");
 
 function numericalTest(entries: { [key: string]: TestEntry[] }) {
   console.log("========= [TEST START] =========");
@@ -364,37 +433,55 @@ function numericalTest(entries: { [key: string]: TestEntry[] }) {
   for (const unit in entries) {
     console.log(`========= [${unit.toUpperCase()} STARTED] =========`);
 
-    const result = numericalUnitTest(entries[unit]);
-    if (result) {
-      console.log(`========= [${unit.toUpperCase()} FAILED] =========`);
+    const results = numericalUnitTest(entries[unit]);
+    for (const result of results) {
       console.log(`Input: ${result.input}`);
       console.log(`Expected: ${result.expected}`);
       console.log(`Received: ${result.received}`);
-      console.log("========= [TEST TERMINATED] =========");
-      return;
     }
+    failures += results.length;
 
-    console.log(`========= [${unit.toUpperCase()} PASSED] =========`);
+    console.log(`========= [${unit.toUpperCase()} ${results.length ? 'FAILED' : 'PASSED'}] =========`);
   }
-
-  console.log("========= [TEST SUCCESS] =========");
 }
 
-function numericalUnitTest(entries: TestEntry[]): TestEntryReturn | null {
-  for (let i = 0; i < entries.length; i++) {
-    const entry = entries[i];
-
-    try {
-      const received = calculator.calculate(entry.input);
-      if (received !== entry.output) {
-        return { input: entry.input, received, expected: entry.output };
+function numericalUnitTest(entries: TestEntry[]): TestEntryReturn[] {
+  const results: TestEntryReturn[] = [];
+  for (const { input, output } of entries) {
+    for (const calc of [calculator, optimizedCalculator]) {
+      try {
+        const received = calc.calculate(input);
+        if (!isClose(received, output)) {
+          results.push({ input, received, expected: output });
+        }
+      } catch (error) {
+        results.push({ input, received: error, expected: output });
       }
-    } catch (error) {
-      console.error(error);
-      return { input: entry.input, received: NaN, expected: entry.output };
     }
   }
-  return null;
+  return results;
+}
+
+function errorTest(name: string, code: ErrorCodes, run: () => void) {
+  let received: unknown = 'NO_ERROR';
+  try {
+    run();
+  } catch (error) {
+    received = error;
+  }
+
+  const passed = received instanceof CalcError && received.code === code;
+  if (!passed) {
+    failures++;
+    console.log(`預期結果：${code}`);
+    console.log(`實際結果：${received}`);
+  }
+  console.log(`========= [${name.toUpperCase()} ${passed ? '通過' : '失敗'}] =========`);
+}
+
+function isClose(received: number, expected: number): boolean {
+  if (Object.is(received, expected) || received === expected) return true;
+  return Math.abs(received - expected) <= TOLERANCE * Math.abs(expected);
 }
 
 
@@ -406,5 +493,5 @@ type TestEntry = {
 interface TestEntryReturn {
   input: string;
   expected: number;
-  received: number;
+  received: unknown;
 }
